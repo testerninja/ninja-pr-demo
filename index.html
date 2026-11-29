@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f7f1e8;--ink:#2a1d14;--mute:#7a6656;--copper:#b5622d;--line:#e6d9c8;--card:#fffaf3}
+:root{--bg:#f7f1e8;--ink:#2a1d14;--mute:#7a6656;--copper:#8f4419;--line:#e6d9c8;--card:#fffaf3}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
 a{color:inherit}
 header{display:flex;align-items:center;justify-content:space-between;padding:18px 40px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
@@ -63,13 +63,15 @@ const P=[
  {id:'decaf',name:'Night Owl Decaf',notes:'Cocoa, walnut, brown butter',price:17,c:'#3e3a33'}
 ];
 const money=n=>'$'+n.toFixed(2);
-const S={cart:JSON.parse(sessionStorage.getItem('ck_cart')||'{}'),order:null};
+const S={cart:JSON.parse(sessionStorage.getItem('ck_cart')||'{}'),order:null,code:null};
+const CODES={WELCOME20:0.2,TUESDAY10:0.1};
+const discount=()=>S.code?Math.round(sub()*CODES[S.code]*100)/100:0;
 const save=()=>{sessionStorage.setItem('ck_cart',JSON.stringify(S.cart));document.getElementById('cartbtn').textContent='Cart ('+Object.values(S.cart).reduce((a,b)=>a+b,0)+')'};
 const sub=()=>Object.entries(S.cart).reduce((t,[id,q])=>t+P.find(p=>p.id===id).price*q,0);
 const SHIP=5;
 const el=document.getElementById('app');
 const views={
- '/':()=>`<section class="hero"><div><h1>Coffee roasted this week, at your door next.</h1><p>Four coffees we are proud of, roasted in small batches every Tuesday and shipped the same day.</p><a class="btn" href="#/shop">Shop the coffee</a></div><div class="art" aria-hidden="true"></div></section>`+shop(),
+ '/':()=>`<section class="hero"><div><h1>Coffee roasted this week, at your door next.</h1><p>Four coffees we are proud of, roasted in small batches every Tuesday and shipped the same day.</p><a class="btn" href="#/shop">Shop the coffee</a><p style="font-size:15px;margin-top:18px">New here? Use <b>WELCOME20</b> at checkout for 20% off your first order.</p></div><div class="art" aria-hidden="true"></div></section>`+shop(),
  '/shop':()=>shop(),
  '/about':()=>`<h2>Our roastery</h2><p style="max-width:40em;color:var(--mute)">We roast on a 12 kilo drum in a converted garage. Every bag says its roast date.</p>`,
  '/cart':()=>cart(),
@@ -82,17 +84,18 @@ function cart(){
  return `<h2>Checkout</h2><div class="cart"><div>${ids.map(id=>{const p=P.find(x=>x.id===id);return `<div class="line"><span class="sw" style="background:${p.c}"></span><div><b>${p.name}</b><div style="color:var(--mute);font-size:14px">${money(p.price)} · 340 g</div></div><div class="qty"><button data-dec="${id}" aria-label="One less">−</button><span>${S.cart[id]}</span><button data-inc="${id}" aria-label="One more">+</button></div><b>${money(p.price*S.cart[id])}</b></div>`}).join('')}
  <label for="email">Email</label><input id="email" type="email" placeholder="you@example.com">
  <label for="card">Card number</label><input id="card" inputmode="numeric" placeholder="4242 4242 4242 4242"></div>
- <div class="box">${summary()}<button class="btn" id="place" style="width:100%;margin-top:16px">Place order</button></div></div>`}
-function summary(){const s=sub();return `<div class="sum"><span>Subtotal</span><span id="subtotal">${money(s)}</span></div><div class="sum"><span>Shipping</span><span>${money(SHIP)}</span></div><div class="sum total"><span>Total</span><span id="total">${money(s+SHIP)}</span></div>`}
-function done(){const o=S.order;if(!o)return `<p class="empty">No order yet.</p>`;return `<div class="done"><h1>Thank you!</h1><p style="color:var(--mute)">Order ${o.id} is confirmed. A receipt is on its way to ${o.email||'your inbox'}.</p><div class="box receipt">${o.lines.map(l=>`<div class="sum"><span>${l.q} × ${l.name}</span><span>${money(l.q*l.price)}</span></div>`).join('')}<div class="sum"><span>Shipping</span><span>${money(o.ship)}</span></div><div class="sum total"><span>Charged</span><span id="charged">${money(o.total)}</span></div></div><p style="margin-top:28px"><a class="btn ghost" href="#/shop">Keep shopping</a></p></div>`}
+ <div class="box"><label for="code" style="margin-top:0">Discount code</label><div class="code"><input id="code" placeholder="Enter a code" value="${S.code||''}"><button class="btn ghost" id="apply">Apply</button></div><div class="msg ${S.code?'ok':''}" id="codemsg">${S.code?S.code+' applied: '+Math.round(CODES[S.code]*100)+'% off your coffee':''}</div><div style="height:12px"></div>${summary()}<button class="btn" id="place" style="width:100%;margin-top:16px">Place order</button></div></div>`}
+function summary(){const s=sub();return `<div class="sum"><span>Subtotal</span><span id="subtotal">${money(s)}</span></div>${S.code?`<div class="sum disc"><span>Discount (${S.code})</span><span id="discount">−${money(discount())}</span></div>`:''}<div class="sum"><span>Shipping</span><span>${money(SHIP)}</span></div><div class="sum total"><span>Total</span><span id="total">${money(s-discount()+SHIP)}</span></div>`}
+function done(){const o=S.order;if(!o)return `<p class="empty">No order yet.</p>`;return `<div class="done"><h1>Thank you!</h1><p style="color:var(--mute)">Order ${o.id} is confirmed. A receipt is on its way to ${o.email||'your inbox'}.</p><div class="box receipt">${o.lines.map(l=>`<div class="sum"><span>${l.q} × ${l.name}</span><span>${money(l.q*l.price)}</span></div>`).join('')}${o.discount?`<div class="sum disc"><span>Discount</span><span>−${money(o.discount)}</span></div>`:''}<div class="sum"><span>Shipping</span><span>${money(o.ship)}</span></div><div class="sum total"><span>Charged</span><span id="charged">${money(o.total)}</span></div></div><p style="margin-top:28px"><a class="btn ghost" href="#/shop">Keep shopping</a></p></div>`}
 function render(){const r=location.hash.slice(1)||'/';el.innerHTML=(views[r]||views['/'])();save();scrollTo(0,0)}
 el.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.add){S.cart[t.dataset.add]=(S.cart[t.dataset.add]||0)+1;save();t.textContent='Added';setTimeout(()=>t.textContent='Add to cart',900)}
  if(t.dataset.inc){S.cart[t.dataset.inc]++;render()}
  if(t.dataset.dec){S.cart[t.dataset.dec]--;render()}
+ if(t.id==='apply'){const c=document.getElementById('code').value.trim().toUpperCase();if(CODES[c]){S.code=c;render()}else{const m=document.getElementById('codemsg');m.className='msg err';m.textContent='That code is not valid.'}}
  if(t.id==='place'){const card=document.getElementById('card').value.replace(/\s/g,'');if(card.length<12){alert('Enter a card number');return}
-  S.order={id:'CK-'+Math.floor(1000+Math.random()*9000),email:document.getElementById('email').value,lines:Object.entries(S.cart).filter(([,q])=>q>0).map(([id,q])=>({...P.find(p=>p.id===id),q})),ship:SHIP,total:sub()+SHIP};
-  S.cart={};location.hash='#/done'}
+  S.order={id:'CK-'+Math.floor(1000+Math.random()*9000),email:document.getElementById('email').value,lines:Object.entries(S.cart).filter(([,q])=>q>0).map(([id,q])=>({...P.find(p=>p.id===id),q})),ship:SHIP,discount:discount(),total:sub()-discount()+SHIP};
+  S.cart={};S.code=null;location.hash='#/done'}
 });
 addEventListener('hashchange',render);render();
 }
